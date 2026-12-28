@@ -8,6 +8,10 @@ class Util {
     for (let i = 1; i < arguments.length; i++) {
       for (let key in arguments[i]) {
         if (Object.prototype.hasOwnProperty.call(arguments[i], key)) {
+          if (key === '__proto__' || key === 'constructor') {
+            continue; // Prevent prototype pollution
+          }
+
           if (
             typeof arguments[0][key] === 'object' &&
             typeof arguments[i][key] === 'object'
@@ -156,6 +160,30 @@ class Util {
     }
 
     return this.getTopWindow(startWindow.parent);
+  }
+
+  /**
+   * Sanitize button label, so it only contains text and line breaks.
+   * @param {string} label Label as HTML.
+   * @returns {string} Label as HTML with nothing but text and line breaks.
+   */
+  static sanitizeLabel(label) {
+    if (typeof label !== 'string') {
+      return '';
+    }
+
+    // Template content is inert, so no scripts or event handlers will run while parsing
+    const template = document.createElement('template');
+    const text = document.createElement('div');
+
+    return label
+      .split(/<br\s*\/?>/i)
+      .map((line) => {
+        template.innerHTML = line;
+        text.textContent = template.content.textContent;
+        return text.innerHTML;
+      })
+      .join('<br>');
   }
 }
 

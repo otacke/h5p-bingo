@@ -1,8 +1,18 @@
 import Board from '@components/h5p-bingo-board.js';
+import { sanitizePreviousState } from '@services/sanitize.js';
 import Util from '@services/util.js';
 
 /** @constant {number} CHECK_TIMEOUT_MS Time to wait after resize before checking for bingo */
 const CHECK_TIMEOUT_MS = 50;
+
+/** @constant {object} PREVIOUS_STATE_SCHEMA Schema for sanitizing the previous state. */
+const PREVIOUS_STATE_SCHEMA = {
+  isAnswerGiven: 'boolean',
+  board: [{
+    label: (label) => Util.sanitizeLabel(label),
+    flipped: 'boolean',
+  }],
+};
 
 /** Class representing a bingo game */
 export default class Bingo extends H5P.Question {
@@ -39,6 +49,7 @@ export default class Bingo extends H5P.Question {
 
     this.contentId = contentId;
     this.contentData = contentData;
+    this.previousState = sanitizePreviousState(this.contentData?.previousState, PREVIOUS_STATE_SCHEMA) ?? {};
 
     if (
       this.params.behaviour.heightLimitMode === 'custom' &&
@@ -57,15 +68,7 @@ export default class Bingo extends H5P.Question {
     this.registerAudios(this.params.sound);
     this.isMuted = false;
 
-    if (
-      this.contentData.previousState &&
-      Object.keys(this.contentData.previousState).length
-    ) {
-      this.isAnswerGiven = this.contentData.previousState.isAnswerGiven;
-    }
-    else {
-      this.isAnswerGiven = false;
-    }
+    this.isAnswerGiven = this.previousState.isAnswerGiven ?? false;
 
     this.winningPatterns = this.buildWinningPatterns(this.params.size);
   }
@@ -268,7 +271,7 @@ export default class Bingo extends H5P.Question {
         mute: this.params.a11yMute,
         unmute: this.params.a11yUnmute,
       },
-    }, this.contentId, this.contentData?.previousState?.board || [] );
+    }, this.contentId, this.previousState.board ?? []);
 
     this.setContent(this.board.getDOM());
 
@@ -280,10 +283,7 @@ export default class Bingo extends H5P.Question {
     }, 0);
 
     // Check after resize slack time because of previous content state
-    if (
-      this.contentData.previousState &&
-      Object.keys(this.contentData.previousState).length
-    ) {
+    if (Object.keys(this.previousState).length) {
       setTimeout(() => {
         this.checkWon({ silent: true });
       }, CHECK_TIMEOUT_MS);
